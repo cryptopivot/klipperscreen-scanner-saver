@@ -3,7 +3,7 @@
 import logging, signal, time
 import cairo, gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 import ks_includes.widgets.screensaver as theirs
 from knight import Knight
 
@@ -28,12 +28,19 @@ class Saver(theirs.ScreenSaver):
             try:
                 area = Gtk.DrawingArea(hexpand=True, vexpand=True)
                 area.connect("draw", self._draw)
+                # The drawing lies above the button and would keep every tap for itself, so it passes them on
+                area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.TOUCH_MASK)
+                area.connect("button-release-event", self._tap); area.connect("touch-event", self._tap)
                 self.blackbox.get_children()[0].add(area)
                 self.area, self.t0, self.slow = area, time.monotonic(), 0
                 self.blackbox.show_all()
                 GLib.timeout_add(EVERY, self._tick, area)
             except Exception: logging.exception("our screen saver: only black this time")
         return r
+
+    def _tap(self, area, event):
+        if event.type in (Gdk.EventType.BUTTON_RELEASE, Gdk.EventType.TOUCH_END): self.close()
+        return True
 
     def _tick(self, area):
         if not self.is_showing or area is not self.area: return False
